@@ -1,0 +1,26 @@
+{
+  "services": {
+    "backend": {
+      "root": "backend/SkyOps.Api/",
+      "entrypoint": "Dockerfile"
+    },
+    "frontend": {
+      "root": "frontend/",
+      "entrypoint": "Dockerfile"
+    }
+  },
+  "rewrites": [
+    {
+      "source": "/api/(.*)",
+      "destination": {
+        "service": "backend"
+      }
+    },
+    {
+      "source": "/(.*)",
+      "destination": {
+        "service": "frontend"
+      }
+    }
+  ]
+}

@@ -1,0 +1,488 @@
+<div class="app-shell">
+  <aside class="sidebar">
+    <a class="brand" href="/" aria-label="SkyOpsML home">
+      <span class="brand-mark">S</span>
+      <span class="brand-copy">
+        <strong>SkyOps<span>ML</span></strong>
+        <small>AIRPORT INTELLIGENCE</small>
+      </span>
+    </a>
+
+    <div class="airport-card">
+      <span class="airport-symbol">SFO</span>
+      <span class="airport-copy">
+        <strong>San Francisco</strong>
+        <small>International Airport</small>
+      </span>
+      <span class="airport-chevron">v</span>
+    </div>
+
+    <div class="nav-caption">OPERATIONS</div>
+    <nav class="main-nav" aria-label="Airport operations">
+      @for (item of navigation; track item.id) {
+        <button
+          type="button"
+          class="nav-item"
+          [class.active]="activeSection() === item.id"
+          [attr.aria-current]="activeSection() === item.id ? 'page' : null"
+          (click)="selectSection(item.id)"
+        >
+          <span class="nav-icon">{{ item.icon }}</span>
+          <span>{{ item.label }}</span>
+          @if (item.id === 'schedule') {
+            <span class="nav-count">{{ dashboard()?.flights?.length ?? 0 }}</span>
+          }
+        </button>
+      }
+    </nav>
+
+    <div class="sidebar-bottom">
+      <div class="model-status">
+        <span class="pulse-dot"></span>
+        <div>
+          <strong>Decision models online</strong>
+          <small>Local demo models</small>
+        </div>
+      </div>
+      <div class="operator">
+        <span class="operator-avatar">OP</span>
+        <span>
+          <strong>Operations team</strong>
+          <small>Airport control</small>
+        </span>
+        <span class="operator-menu">...</span>
+      </div>
+    </div>
+  </aside>
+
+  <div class="workspace">
+    <header class="topbar">
+      <div class="breadcrumb">
+        <span>Airport operations</span>
+        <span class="breadcrumb-slash">/</span>
+        <strong>{{ activeLabel() }}</strong>
+      </div>
+      <div class="topbar-actions">
+        <span class="simulation-badge"><span></span> SIMULATION DATA</span>
+        <button
+          type="button"
+          class="icon-button"
+          aria-label="Refresh airport data"
+          title="Refresh airport data"
+          (click)="loadDashboard()"
+        >
+          <span aria-hidden="true">↻</span>
+        </button>
+        <span class="topbar-avatar">OP</span>
+      </div>
+    </header>
+
+    <main class="content">
+      @if (loading()) {
+        <section class="loading-panel" aria-live="polite">
+          <span class="loading-spinner"></span>
+          <strong>Loading airport operations</strong>
+          <p>Training and evaluating local demonstration models.</p>
+        </section>
+      } @else if (error() && !dashboard()) {
+        <section class="error-panel" role="alert">
+          <span class="error-mark">!</span>
+          <div>
+            <h1>Airport data unavailable</h1>
+            <p>{{ error() }}</p>
+            <button type="button" class="button button-primary" (click)="loadDashboard()">Try again</button>
+          </div>
+        </section>
+      } @else if (dashboard(); as data) {
+        @if (error()) {
+          <div class="inline-error" role="alert">{{ error() }}</div>
+        }
+
+        @switch (activeSection()) {
+          @case ('overview') {
+            <section class="page-intro">
+              <div>
+                <p class="eyebrow">OPERATIONAL INTELLIGENCE / {{ data.airportCode }}</p>
+                <h1>Airport operations, in focus.</h1>
+                <p class="intro-copy">
+                  A shared view of flight flow, terminal demand, fuel opportunities, and fleet health.
+                </p>
+              </div>
+              <button type="button" class="button button-primary" (click)="selectSection('schedule')">
+                Review flight plan <span aria-hidden="true">-&gt;</span>
+              </button>
+            </section>
+
+            <section class="metric-grid" aria-label="Airport summary">
+              @for (metric of data.metrics; track metric.label) {
+                <article class="metric-card" [class]="'metric-card tone-' + metric.tone">
+                  <div class="metric-heading">
+                    <span>{{ metric.label }}</span>
+                    <span class="metric-indicator">{{ metric.label.slice(0, 1) }}</span>
+                  </div>
+                  <div class="metric-value">
+                    <strong>{{ metric.value | number: '1.0-1' }}</strong>
+                    <span>{{ metric.unit }}</span>
+                  </div>
+                  <p>{{ metric.detail }}</p>
+                </article>
+              }
+            </section>
+
+            <section class="overview-grid">
+              <article class="panel crowd-panel">
+                <div class="panel-heading">
+                  <div>
+                    <p class="eyebrow">NEXT 8 HOURS / TERMINAL 1</p>
+                    <h2>Passenger flow outlook</h2>
+                  </div>
+                  <button type="button" class="text-button" (click)="selectSection('crowd')">
+                    View forecast <span aria-hidden="true">-&gt;</span>
+                  </button>
+                </div>
+                <div class="chart-summary">
+                  <strong>{{ terminalForecast()[0].peak?.occupancyPercent | number: '1.0-0' }}%</strong>
+                  <span>peak predicted occupancy</span>
+                  <span class="chart-legend"><i></i> Terminal 1</span>
+                </div>
+                <div class="bar-chart" aria-label="Hourly Terminal 1 occupancy forecast">
+                  @for (point of primaryTerminalForecast(); track point.time) {
+                    <div class="bar-column">
+                      <div class="bar-track">
+                        <span class="bar-fill" [style.height.%]="barHeight(point.occupancyPercent)"></span>
+                      </div>
+                      <span class="bar-label">{{ point.time | date: 'HH:mm' }}</span>
+                    </div>
+                  }
+                </div>
+                <div class="chart-footnote">
+                  <span>Forecast from scheduled passengers and delay signals</span>
+                  <button type="button" class="text-button" (click)="selectSection('crowd')">Explore terminals</button>
+                </div>
+              </article>
+
+              <article class="panel insights-panel">
+                <div class="panel-heading">
+                  <div>
+                    <p class="eyebrow">MODEL-ASSISTED</p>
+                    <h2>Operations watch</h2>
+                  </div>
+                  <span class="live-pill"><i></i> READY</span>
+                </div>
+                @for (maintenance of data.maintenancePredictions.slice(0, 2); track maintenance.aircraftId) {
+                  <div class="watch-item">
+                    <span class="watch-icon" [class.watch-high]="maintenance.riskBand === 'High'">MX</span>
+                    <div class="watch-copy">
+                      <strong>{{ maintenance.aircraftId }} maintenance signal</strong>
+                      <small>{{ maintenance.recommendedAction }}</small>
+                    </div>
+                    <span class="risk-pill" [class.risk-high]="maintenance.riskBand === 'High'">
+                      {{ maintenance.riskBand }}
+                    </span>
+                  </div>
+                }
+                @for (terminal of terminalForecast(); track terminal.terminal) {
+                  <div class="watch-item">
+                    <span class="watch-icon watch-crowd">CR</span>
+                    <div class="watch-copy">
+                      <strong>{{ terminal.terminal }} terminal demand</strong>
+                      <small>Peak outlook is {{ terminal.peak?.occupancyPercent | number: '1.0-0' }}% occupancy.</small>
+                    </div>
+                    <span class="risk-pill" [class.risk-high]="terminal.peak?.riskBand === 'High'">
+                      {{ terminal.peak?.riskBand }}
+                    </span>
+                  </div>
+                }
+                <div class="model-quality">
+                  <span class="quality-mark">AI</span>
+                  <span>
+                    <strong>{{ data.modelHealth.length }} advisory models</strong>
+                    <small>Validation metrics are shown in each workspace.</small>
+                  </span>
+                  <button type="button" class="text-button" (click)="selectSection('maintenance')">Details</button>
+                </div>
+              </article>
+            </section>
+
+            <section class="panel flight-panel">
+              <div class="panel-heading">
+                <div>
+                  <p class="eyebrow">SCHEDULE / LIVE SCENARIO</p>
+                  <h2>Upcoming flight movements</h2>
+                </div>
+                <button type="button" class="text-button" (click)="selectSection('schedule')">
+                  Open schedule <span aria-hidden="true">-&gt;</span>
+                </button>
+              </div>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Flight</th>
+                      <th>Route</th>
+                      <th>Time</th>
+                      <th>Terminal / gate</th>
+                      <th>Passengers</th>
+                      <th>Status</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (flight of data.flights.slice(0, 7); track flight.flightNumber) {
+                      <tr>
+                        <td>
+                          <strong>{{ flight.flightNumber }}</strong>
+                          <small>{{ flight.airline }}</small>
+                        </td>
+                        <td class="route-cell">{{ flight.route }}</td>
+                        <td>{{ flight.scheduledDeparture | date: 'HH:mm' }}</td>
+                        <td>{{ flight.terminal }} <span class="muted">/</span> {{ flight.gate }}</td>
+                        <td>{{ flight.passengers | number }}</td>
+                        <td><span class="status-pill" [ngClass]="statusClass(flight.status)">{{ flight.status }}</span></td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            </section>
+
+            <section class="model-disclosure">
+              <span class="disclosure-icon">i</span>
+              <p>
+                Decision support only. This simulator uses synthetic scenarios and locally trained models;
+                it is not connected to operational airport systems.
+              </p>
+              <span>UPDATED {{ data.generatedAt | date: 'HH:mm' }} UTC</span>
+            </section>
+          }
+
+          @case ('schedule') {
+            <section class="page-intro">
+              <div>
+                <p class="eyebrow">FLIGHT OPERATIONS / {{ data.airportCode }}</p>
+                <h1>Flight schedule optimizer</h1>
+                <p class="intro-copy">Compare candidate slots using terminal demand, delay signals, and runway spacing.</p>
+              </div>
+              <button type="button" class="button button-primary" [disabled]="optimizing()" (click)="optimizeSchedule()">
+                {{ optimizing() ? 'Optimizing...' : 'Run schedule optimizer' }}
+              </button>
+            </section>
+            <section class="optimizer-banner">
+              <span class="optimizer-icon">AI</span>
+              <div>
+                <strong>Human approval is required</strong>
+                <p>Recommendations are previews only. No published flight slot is modified by this simulator.</p>
+              </div>
+              @if (scheduleResult(); as result) {
+                <div class="optimizer-stats">
+                  <span><strong>{{ result.flightsRescheduled }}</strong> candidate shifts</span>
+                  <span><strong>{{ result.runwayConflictsResolved }}</strong> spacing conflicts resolved</span>
+                </div>
+              }
+            </section>
+            @if (scheduleResult(); as result) {
+              <section class="panel">
+                <div class="panel-heading">
+                  <div>
+                    <p class="eyebrow">CANDIDATE PLAN / {{ result.generatedAt | date: 'HH:mm' }} UTC</p>
+                    <h2>Recommended departure windows</h2>
+                  </div>
+                  <span class="live-pill"><i></i> PREVIEW</span>
+                </div>
+                <div class="table-wrap">
+                  <table>
+                    <thead>
+                      <tr><th>Flight</th><th>Terminal</th><th>Published</th><th>Candidate</th><th>Shift</th><th>Occupancy</th><th>Reason</th></tr>
+                    </thead>
+                    <tbody>
+                      @for (item of result.recommendations; track item.flightNumber) {
+                        <tr>
+                          <td><strong>{{ item.flightNumber }}</strong></td>
+                          <td>{{ item.terminal }}</td>
+                          <td>{{ item.originalTime | date: 'HH:mm' }}</td>
+                          <td><strong>{{ item.recommendedTime | date: 'HH:mm' }}</strong></td>
+                          <td><span class="shift-pill" [class.shifted]="item.shiftMinutes !== 0">{{ item.shiftMinutes > 0 ? '+' : '' }}{{ item.shiftMinutes }} min</span></td>
+                          <td>{{ item.predictedTerminalOccupancy | number: '1.0-0' }}%</td>
+                          <td class="reason-cell">{{ item.reason }}</td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+                <p class="panel-footnote">{{ result.advisory }}</p>
+              </section>
+            } @else {
+              <section class="empty-state panel">
+                <span class="empty-icon">FL</span>
+                <h2>Build a candidate flight plan</h2>
+                <p>Run the optimizer to compare runway spacing and terminal occupancy across all scheduled movements.</p>
+                <button type="button" class="button button-primary" [disabled]="optimizing()" (click)="optimizeSchedule()">
+                  {{ optimizing() ? 'Optimizing...' : 'Calculate recommendations' }}
+                </button>
+              </section>
+            }
+          }
+
+          @case ('crowd') {
+            <section class="page-intro">
+              <div>
+                <p class="eyebrow">PASSENGER EXPERIENCE / {{ data.airportCode }}</p>
+                <h1>Terminal crowd forecast</h1>
+                <p class="intro-copy">Hourly occupancy outlook for the next eight hours across three terminals.</p>
+              </div>
+              <span class="forecast-tag">8-HOUR MODEL WINDOW</span>
+            </section>
+            <section class="terminal-grid">
+              @for (terminal of terminalForecast(); track terminal.terminal) {
+                <article class="panel terminal-card">
+                  <div class="terminal-card-head">
+                    <div><p class="eyebrow">TERMINAL</p><h2>{{ terminal.terminal }}</h2></div>
+                    <span class="risk-pill" [class.risk-high]="terminal.peak?.riskBand === 'High'">{{ terminal.peak?.riskBand }} peak</span>
+                  </div>
+                  <div class="terminal-peak">
+                    <strong>{{ terminal.peak?.occupancyPercent | number: '1.0-0' }}<small>%</small></strong>
+                    <span>Peak occupancy forecast</span>
+                  </div>
+                  <div class="mini-chart" [attr.aria-label]="terminal.terminal + ' occupancy by hour'">
+                    @for (point of terminal.points; track point.time) {
+                      <div class="mini-chart-column">
+                        <span class="mini-bar" [class.mini-bar-high]="point.riskBand === 'High'" [style.height.%]="barHeight(point.occupancyPercent)"></span>
+                        <small>{{ point.time | date: 'HH:mm' }}</small>
+                      </div>
+                    }
+                  </div>
+                  <div class="terminal-card-foot">
+                    <span>Peak passenger estimate</span>
+                    <strong>{{ terminal.peak?.predictedPassengers | number }}</strong>
+                  </div>
+                </article>
+              }
+            </section>
+            <section class="panel">
+              <div class="panel-heading">
+                <div><p class="eyebrow">MODEL OUTPUT</p><h2>Hourly terminal outlook</h2></div>
+                <span class="live-pill"><i></i> ADVISORY</span>
+              </div>
+              <div class="table-wrap">
+                <table>
+                  <thead><tr><th>Time</th><th>Terminal</th><th>Passenger estimate</th><th>Predicted occupancy</th><th>Risk band</th></tr></thead>
+                  <tbody>
+                    @for (point of data.crowdForecast; track point.terminal + point.time) {
+                      <tr>
+                        <td>{{ point.time | date: 'HH:mm' }}</td><td><strong>{{ point.terminal }}</strong></td>
+                        <td>{{ point.predictedPassengers | number }}</td>
+                        <td><div class="occupancy-cell"><span class="occupancy-track"><i [style.width.%]="point.occupancyPercent"></i></span><strong>{{ point.occupancyPercent }}%</strong></div></td>
+                        <td><span class="risk-pill" [class.risk-high]="point.riskBand === 'High'">{{ point.riskBand }}</span></td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+              <p class="panel-footnote">Forecasts are synthetic scenario estimates, not live passenger counts.</p>
+            </section>
+          }
+
+          @case ('fuel') {
+            <section class="page-intro">
+              <div>
+                <p class="eyebrow">FLEET EFFICIENCY / {{ data.airportCode }}</p>
+                <h1>Fuel efficiency planner</h1>
+                <p class="intro-copy">Compare baseline and economy-cruise fuel estimates for scheduled departures.</p>
+              </div>
+              <span class="forecast-tag">MODEL-ESTIMATED</span>
+            </section>
+            <section class="fuel-summary-grid">
+              <article class="panel fuel-summary">
+                <span class="summary-icon">F</span>
+                <span class="eyebrow">POTENTIAL FUEL SAVING</span>
+                <strong>{{ totalFuelSavings() | number: '1.0-0' }} <small>kg</small></strong>
+                <p>Across {{ data.fuelRecommendations.length }} departure scenarios</p>
+              </article>
+              <article class="panel fuel-summary">
+                <span class="summary-icon summary-green">CO2</span>
+                <span class="eyebrow">ESTIMATED EMISSIONS DELTA</span>
+                <strong>{{ totalCo2Reduction() | number: '1.0-0' }} <small>kg</small></strong>
+                <p>Calculated at 3.16 kg CO2 per kg of fuel saved</p>
+              </article>
+              <article class="panel fuel-summary">
+                <span class="summary-icon summary-blue">ML</span>
+                <span class="eyebrow">FUEL MODEL VALIDATION</span>
+                <strong>{{ modelMetric('Fuel burn')?.metricValue | number: '1.0-3' }} <small>kg/km RMSE</small></strong>
+                <p>Held-out synthetic scenarios; not a certified flight-planning model</p>
+              </article>
+            </section>
+            <section class="panel">
+              <div class="panel-heading">
+                <div><p class="eyebrow">DEPARTURE SCENARIOS</p><h2>Economy-cruise opportunities</h2></div>
+                <span class="live-pill"><i></i> REVIEW REQUIRED</span>
+              </div>
+              <div class="table-wrap">
+                <table>
+                  <thead><tr><th>Flight</th><th>Aircraft</th><th>Distance</th><th>Baseline estimate</th><th>Economy estimate</th><th>Potential saving</th><th>CO2 delta</th></tr></thead>
+                  <tbody>
+                    @for (item of data.fuelRecommendations; track item.flightNumber) {
+                      <tr>
+                        <td><strong>{{ item.flightNumber }}</strong></td><td>{{ item.aircraftType }}</td>
+                        <td>{{ item.distanceKm | number }} km</td><td>{{ item.baselineFuelKg | number }} kg</td>
+                        <td>{{ item.recommendedFuelKg | number }} kg</td>
+                        <td><span class="saving-value">-{{ item.estimatedSavingsKg | number }} kg</span></td>
+                        <td>{{ item.estimatedCo2ReductionKg | number }} kg</td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+              <p class="panel-footnote">Fuel profiles are decision-support estimates. Flight planning and the captain retain authority over operational settings.</p>
+            </section>
+          }
+
+          @case ('maintenance') {
+            <section class="page-intro">
+              <div>
+                <p class="eyebrow">ENGINEERING / {{ data.airportCode }}</p>
+                <h1>Fleet maintenance signals</h1>
+                <p class="intro-copy">Prioritize review using predicted near-term risk and synthetic aircraft telemetry.</p>
+              </div>
+              <span class="forecast-tag">ADVISORY ONLY</span>
+            </section>
+            <section class="model-cards">
+              @for (model of data.modelHealth; track model.name) {
+                <article class="panel model-card">
+                  <div class="model-card-head"><span class="model-type">ML</span><span class="live-pill"><i></i> VALIDATED</span></div>
+                  <p class="eyebrow">{{ model.task }}</p>
+                  <h2>{{ model.name }}</h2>
+                  <strong>{{ model.metricValue | number: '1.0-3' }}</strong>
+                  <span>{{ model.validationMetric }}</span>
+                  <small>{{ model.trainingExamples | number }} train / {{ model.validationExamples | number }} validation rows</small>
+                  <small>{{ model.dataSource }}</small>
+                </article>
+              }
+            </section>
+            <section class="panel">
+              <div class="panel-heading">
+                <div><p class="eyebrow">FLEET HEALTH / {{ data.maintenancePredictions.length }} AIRCRAFT</p><h2>Maintenance risk review</h2></div>
+                <span class="live-pill"><i></i> HUMAN REVIEW</span>
+              </div>
+              <div class="table-wrap">
+                <table>
+                  <thead><tr><th>Aircraft</th><th>Type</th><th>Risk score</th><th>Hours since service</th><th>Landing cycles</th><th>Priority</th><th>Suggested review</th></tr></thead>
+                  <tbody>
+                    @for (asset of data.maintenancePredictions; track asset.aircraftId) {
+                      <tr>
+                        <td><strong>{{ asset.aircraftId }}</strong></td><td>{{ asset.aircraftType }}</td>
+                        <td><div class="risk-score"><span class="occupancy-track"><i [style.width.%]="asset.failureRiskPercent" [class.risk-fill-high]="asset.riskBand === 'High'"></i></span><strong>{{ asset.failureRiskPercent }}%</strong></div></td>
+                        <td>{{ asset.hoursSinceService | number }}</td><td>{{ asset.landingCycles | number }}</td>
+                        <td><span class="risk-pill" [class.risk-high]="asset.riskBand === 'High'">{{ asset.riskBand }}</span></td>
+                        <td class="reason-cell">{{ asset.recommendedAction }}</td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+              <p class="panel-footnote">Predictions are not maintenance findings. Engineering staff must validate all signals before action.</p>
+            </section>
+          }
+        }
+      }
+    </main>
+  </div>
+</div>
